@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ColdChain Pro — Fleet &amp; Cargo Telemetry</title>
+  <link rel="manifest" href="manifest.json">
+  <meta id="themeColorMeta" name="theme-color" content="#050811">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root {
+      --bg: #050811;
+      --surface: #0c1322;
+      --surface-2: #162033;
+      --surface-glass: rgba(12, 19, 34, 0.78);
+      --header-bg: rgba(8, 12, 24, 0.84);
+      --border: rgba(148, 163, 184, 0.12);
+      --border-strong: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --blue-strong: #0284c7;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --purple: #a78bfa;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #e2e8f0;
+      --surface-glass: rgba(255, 255, 255, 0.88);
+      --header-bg: rgba(255, 255, 255, 0.92);
+      --border: rgba(15, 23, 42, 0.08);
+      --border-strong: rgba(15, 23, 42, 0.15);
+      --text: #0f172a;
+      --muted: #64748b;
+      --blue: #0284c7;
+      --blue-strong: #0369a1;
+      --green: #059669;
+      --red: #dc2626;
+      --amber: #d97706;
+      --purple: #7c3aed;
+      --shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+      --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: 'Inter', sans-serif !important; }
+    body {
+      background: var(--bg);
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.1), transparent 42%),
+        radial-gradient(circle at 88% 8%, rgba(16, 185, 129, 0.07), transparent 38%);
+      color: var(--text); margin: 0; padding: 0; -webkit-font-smoothing: antialiased;
+      transition: background 0.25s, color 0.25s;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* LOGIN VIEW */
+    #loginView {
+      min-height: 100vh; display: none; align-items: center; justify-content: center; padding: 20px;
+      background:
+        radial-gradient(circle at 80% 15%, rgba(56, 189, 248, 0.16), transparent 48%),
+        radial-gradient(circle at 15% 85%, rgba(16, 185, 129, 0.11), transparent 45%);
+    }
+    .login-card {
+      width: 100%; max-width: 410px; background: var(--surface); border: 1px solid var(--border-strong);
+      border-radius: 24px; padding: 34px 28px; box-shadow: var(--shadow), var(--inner-highlight);
+    }
+    .login-head { text-align: center; margin-bottom: 26px; }
+    .login-logo {
+      width: 58px; height: 58px; border-radius: 18px; margin: 0 auto 14px auto;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      display: flex; align-items: center; justify-content: center; color: #fff;
+      box-shadow: 0 12px 28px rgba(2, 132, 199, 0.38);
+    }
+    .login-head h1 { margin: 0; font-size: 1.4rem; font-weight: 800; letter-spacing: -0.5px; }
+    .login-head p { margin: 6px 0 0 0; font-size: 0.82rem; color: var(--muted); }
+    .login-err {
+      display: none; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35);
+      color: var(--red); padding: 10px 12px; border-radius: 11px; font-size: 0.78rem; margin-bottom: 14px; font-weight: 500;
+    }
+    .pass-wrap { position: relative; }
+    .pass-toggle {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--muted); font-size: 0.75rem; font-weight: 600; cursor: pointer; padding: 4px 6px;
+    }
+
+    /* MAIN APP */
+    #appView { display: none; padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
+
+    header {
+      background: var(--header-bg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      padding: 12px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 1000;
+    }
+    .header-inner {
+      width: 100%; max-width: 980px; margin: auto; display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      display: flex; align-items: center; justify-content: center; color: #fff;
+      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.3);
+    }
+    .brand h1 { font-size: 1.02rem; font-weight: 800; margin: 0; letter-spacing: -0.3px; }
+    .conn-badge { font-size: 0.71rem; margin-top: 2px; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 600; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
+    .dot.online { background: var(--green); box-shadow: 0 0 8px var(--green); animation: livePulse 2s infinite; }
+    .dot.offline { background: var(--red); }
+    @keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+      transition: transform 0.15s, border-color 0.2s;
+    }
+    .icon-btn:hover { border-color: var(--border-strong); }
+    .icon-btn:active { transform: scale(0.94); }
+    .btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s; text-decoration: none;
+    }
+    .btn:hover { border-color: var(--border-strong); }
+    .btn.active { background: var(--blue-strong); border-color: var(--blue); color: #fff; }
+    .btn.primary {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9); color: #fff; border: none;
+      width: 100%; justify-content: center; padding: 12px; font-size: 0.88rem; margin-top: 6px;
+      border-radius: 12px; box-shadow: 0 8px 20px rgba(2, 132, 199, 0.3);
+    }
+    .btn.danger { background: rgba(239, 68, 68, 0.14); color: var(--red); border-color: rgba(239, 68, 68, 0.3); width: 100%; justify-content: center; padding: 11px; font-size: 0.85rem; border-radius: 12px; }
+
+    .container { max-width: 980px; margin: auto; padding: 16px; }
+    .tab-view { display: none; animation: fadeIn 0.22s ease; }
+    .tab-view.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* HERO UNIT CARD */
+    .hero-card {
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.15), rgba(16, 185, 129, 0.06));
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      border-radius: 20px; padding: 16px 18px; margin-bottom: 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 14px;
+      box-shadow: var(--shadow), var(--inner-highlight);
+    }
+    .hero-left { display: flex; align-items: center; gap: 13px; min-width: 0; }
+    .hero-truck-badge {
+      width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0;
+      background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.28);
+      display: flex; align-items: center; justify-content: center; color: var(--blue);
+    }
+    .hero-title { font-size: 0.96rem; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .hero-sub { font-size: 0.74rem; color: var(--muted); margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .signal-bars { display: flex; align-items: flex-end; gap: 3px; height: 16px; justify-content: flex-end; }
+    .signal-bars span { width: 3.5px; background: var(--green); border-radius: 2px; }
+    .signal-bars span:nth-child(1) { height: 5px; }
+    .signal-bars span:nth-child(2) { height: 9px; }
+    .signal-bars span:nth-child(3) { height: 13px; }
+    .signal-bars span:nth-child(4) { height: 16px; }
+    .signal-bars.off span { background: var(--muted); opacity: 0.3; }
+
+    /* STATUS BANNER */
+    .status {
+      display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
+      padding: 12px 16px; border-radius: 14px; font-weight: 600; margin-bottom: 14px; font-size: 0.82rem; line-height: 1.4;
+      box-shadow: var(--inner-highlight);
+    }
+    .normal { background: rgba(16, 185, 129, 0.12); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.26); }
+    .warn { background: rgba(245, 158, 11, 0.13); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.3); }
+    .alert { background: rgba(239, 68, 68, 0.16); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.42); animation: pulse 1.2s infinite; }
+    .stale { background: rgba(239, 68, 68, 0.12); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.32); }
+    .neutral { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+    @keyframes pulse { 50% { opacity: 0.65; } }
+
+    /* METRIC GRIDS */
+    .grid-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    @media (min-width: 780px) {
+      .grid-metrics { grid-template-columns: repeat(4, 1fr); }
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+
+    .card {
+      background: var(--surface); padding: 16px; border-radius: 18px;
+      box-shadow: var(--shadow), var(--inner-highlight);
+      border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between;
+      transition: transform 0.2s, border-color 0.2s, opacity 0.25s, filter 0.25s;
+      position: relative; overflow: hidden;
+    }
+    .card:hover { border-color: var(--border-strong); }
+    .card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; opacity: 0.9; }
+    .card.accent-temp::before { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .card.accent-hum::before { background: linear-gradient(90deg, #059669, #10b981); }
+    .card.accent-bat::before { background: linear-gradient(90deg, #7c3aed, #a78bfa); }
+    .card.accent-dew::before { background: linear-gradient(90deg, #d97706, #f59e0b); }
+
+    .cards-stale .card { opacity: 0.68; filter: grayscale(45%); }
+    .last-known-tag {
+      display: none; font-size: 0.6rem; font-weight: 700; text-transform: uppercase;
+      color: var(--amber); background: rgba(245, 158, 11, 0.14); padding: 2px 6px; border-radius: 6px; margin-top: 4px; width: fit-content;
+    }
+    .cards-stale .last-known-tag { display: inline-block; }
+
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; }
+    .card-icon-badge {
+      width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .card h2 { margin: 0; font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.7px; font-weight: 700; }
+    .card .val { font-size: 1.65rem; font-weight: 800; letter-spacing: -0.6px; color: var(--blue); line-height: 1.15; }
+    .card .val.hum { color: var(--green); }
+    .card .val.bat { color: var(--purple); }
+    .card .val.bat-usb { font-size: 1.05rem; color: var(--text); font-weight: 700; }
+    .card .val.dew { color: var(--amber); }
+    .card .sub { font-size: 0.72rem; color: var(--muted); margin-top: 8px; font-weight: 500; }
+
+    .bat-header-right { display: flex; align-items: center; gap: 6px; }
+    .meter-track { width: 100%; height: 7px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 10px; position: relative; }
+    .meter-fill { height: 100%; width: 0%; background: var(--blue); border-radius: 99px; transition: width 0.45s ease, background 0.3s; }
+
+    /* BOXES & CONTROLS */
+    .box {
+      background: var(--surface); padding: 17px; border-radius: 18px; margin-bottom: 14px;
+      border: 1px solid var(--border); box-shadow: var(--shadow), var(--inner-highlight);
+    }
+    .box-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap; }
+    .box-header h3 { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--text); }
+    .seg-ctrl { display: inline-flex; background: var(--bg); padding: 3px; border-radius: 10px; border: 1px solid var(--border); }
+    .seg-btn {
+      background: transparent; border: none; color: var(--muted); font-size: 0.7rem; font-weight: 600;
+      padding: 5px 10px; border-radius: 7px; cursor: pointer; transition: 0.15s;
+    }
+    .seg-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
+
+    .time-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr) 1.25fr; gap: 4px;
+      background: var(--bg); padding: 4px; border-radius: 11px; border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    .tf-btn, .tf-select {
+      background: transparent; border: none; color: var(--muted); font-size: 0.71rem; font-weight: 700;
+      padding: 6px 4px; border-radius: 8px; cursor: pointer; transition: 0.15s; text-align: center; outline: none;
+    }
+    .tf-btn.active, .tf-select.active { background: var(--blue-strong); color: #fff; }
+    .tf-select option { background: var(--surface); color: var(--text); }
+
+    .chart-wrap { position: relative; height: 250px; width: 100%; }
+    .time { text-align: center; color: var(--muted); font-size: 0.75rem; margin-bottom: 14px; font-weight: 600; }
+    .time.stale-time { color: var(--red); }
+
+    /* TABLE */
+    .table-wrap { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    th, td { padding: 10px 6px; text-align: left; border-bottom: 1px solid var(--border); }
+    th {
+      color: var(--muted); font-weight: 700; font-size: 0.68rem; text-transform: uppercase;
+      position: sticky; top: 0; background: var(--surface); z-index: 2;
+    }
+    tbody tr:hover { background: rgba(148, 163, 184, 0.05); }
+    .pill { padding: 3px 8px; border-radius: 99px; font-size: 0.68rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .pill.ok { background: rgba(16,185,129,0.15); color: var(--green); }
+    .pill.hot { background: rgba(239,68,68,0.15); color: var(--red); }
+    .pill.cold { background: rgba(56,189,248,0.15); color: var(--blue); }
+    .pill.hum { background: rgba(245,158,11,0.15); color: var(--amber); }
+    .pill.neutral { background: var(--surface-2); color: var(--muted); }
+
+    /* SETTINGS */
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    .field input {
+      width: 100%; padding: 11px 12px; border-radius: 11px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 0.88rem; outline: none; transition: border-color 0.2s;
+    }
+    .field input:focus { border-color: var(--blue); }
+    .toggle-row { display: flex; justify-content: space-between; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 0.84rem; }
+
+    /* BOTTOM NAV (3 Tabs: Live, Analytics, Settings) */
+    .bottom-nav {
+      position: fixed; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); left: 14px; right: 14px; max-width: 720px; margin: auto;
+      background: var(--header-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-strong); border-radius: 22px; box-shadow: var(--shadow);
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      padding: 8px 6px; z-index: 1000;
+    }
+    .nav-item {
+      background: none; border: none; color: var(--muted); font-size: 0.69rem; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
+      padding: 7px 0; border-radius: 14px; transition: 0.2s;
+    }
+    .nav-item.active { color: var(--blue); background: rgba(56, 189, 248, 0.13); }
+    .nav-item svg { width: 19px; height: 19px; stroke-width: 2.1; }
+
+    /* SLIDING TABS */
+    .container.swiping { position: relative; overflow-x: clip; }
+    @supports not (overflow: clip) { .container.swiping { overflow-x: hidden; } }
+    .container.swiping .tab-view { animation: none !important; }
+    .tab-view.swipe-layer { position: absolute; }
+  </style>
+</head>
+<body>
+
+  <!-- 1. LOGIN SCREEN -->
+  <div id="loginView">
+    <div class="login-card">
+      <div class="login-head">
+        <div class="login-logo">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/></svg>
+        </div>
+        <h1>ColdChain Pro</h1>
+        <p>Cold-Chain Cargo &amp; Logger Monitor</p>
+      </div>
+
+      <div id="loginErr" class="login-err"></div>
+
+      <form id="loginForm" autocomplete="off">
+        <div class="field">
+          <label>Operator Email</label>
+          <input type="email" id="loginEmail" placeholder="Enter your email" required autocomplete="off">
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <div class="pass-wrap">
+            <input type="password" id="loginPass" placeholder="Enter your password" required autocomplete="new-password">
+            <button type="button" id="togglePassBtn" class="pass-toggle">Show</button>
+          </div>
+        </div>
+        <button type="submit" id="loginSubmitBtn" class="btn primary">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. MAIN DASHBOARD -->
+  <div id="appView">
+    <header>
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/></svg>
+          </div>
+          <div>
+            <h1>ColdChain Pro</h1>
+            <div class="conn-badge"><span id="connDot" class="dot"></span><span id="connText">Connecting...</span></div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="themeBtn" class="icon-btn" title="Toggle Dark/Light Mode" aria-label="Toggle theme">
+            <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+          <button id="soundBtn" class="btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+            <span>Muted</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="container">
+      <!-- TAB 1: LIVE -->
+      <section id="tab-live" class="tab-view active">
+        <div class="hero-card">
+          <div class="hero-left">
+            <div class="hero-truck-badge">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+            </div>
+            <div>
+              <div class="hero-title">
+                <span>Truck 01 • Reefer Unit</span>
+                <span class="pill neutral" id="unitModeBadge">Connecting</span>
+              </div>
+              <div class="hero-sub">
+                <span id="lastBreachSummary">Checking breach history...</span>
+                <span class="pill neutral" style="font-size:0.65rem; padding:2px 8px;">⏱ 5-Min Auto-Wake Logger</span>
+              </div>
+            </div>
+          </div>
+          <div style="text-align:right; flex-shrink:0;">
+            <div class="signal-bars off" id="signalBars">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <div style="font-size:0.66rem; color:var(--muted); margin-top:5px; font-weight:600;" id="recordCountLbl">Loading...</div>
+          </div>
+        </div>
+
+        <div id="statusBox" class="status neutral">⏳ Connecting to Firebase sensor feed...</div>
+
+        <div class="grid-metrics" id="metricGrid">
+          <div class="card accent-temp">
+            <div class="card-top">
+              <h2>Temperature</h2>
+              <span class="card-icon-badge" style="background:rgba(56,189,248,0.12); color:#38bdf8;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+              </span>
+            </div>
+            <div id="tempVal" class="val tabular" style="font-size:1.25rem;">Loading...</div>
+            <span class="last-known-tag">Last known</span>
+            <div class="meter-track"><div id="tempMeter" class="meter-fill"></div></div>
+            <div id="tempRangeTxt" class="sub">Safe: 2°C – 8°C</div>
+          </div>
+
+          <div class="card accent-hum">
+            <div class="card-top">
+              <h2>Humidity</h2>
+              <span class="card-icon-badge" style="background:rgba(16,185,129,0.12); color:#10b981;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+              </span>
+            </div>
+            <div id="humVal" class="val hum tabular" style="font-size:1.25rem;">Loading...</div>
+            <span class="last-known-tag">Last known</span>
+            <div class="meter-track"><div id="humMeter" class="meter-fill" style="background:var(--green);"></div></div>
+            <div id="humRangeTxt" class="sub">Limit: &lt; 75%</div>
+          </div>
+
+          <div class="card accent-bat">
+            <div class="card-top">
+              <h2>Logger Battery</h2>
+              <div class="bat-header-right">
+                <span id="batHealthPill" class="pill neutral" style="font-size:0.62rem; padding:2px 6px;">Checking</span>
+                <svg id="batSvg" width="20" height="14" viewBox="0 0 24 16" fill="none">
+                  <rect x="1" y="2" width="19" height="12" rx="2.5" stroke="#94a3b8" stroke-width="1.8"/>
+                  <path d="M21 5.5v5" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+                  <rect id="batSvgFill" x="3.2" y="4.2" width="14.6" height="7.6" rx="1.2" fill="#a78bfa"/>
+                </svg>
+              </div>
+            </div>
+            <div id="batVal" class="val bat tabular" style="font-size:1.15rem;">Loading...</div>
+            <span class="last-known-tag">Last known</span>
+            <div class="meter-track" id="batMeterWrap"><div id="batBar" class="meter-fill" style="background:var(--purple);"></div></div>
+            <div id="batSub" class="sub">Checking logger power</div>
+          </div>
+
+          <div class="card accent-dew">
+            <div class="card-top">
+              <h2>Dew Point</h2>
+              <span id="dewRiskPill" class="pill neutral" style="font-size:0.62rem; padding:2px 6px;">Checking</span>
+            </div>
+            <div id="dewVal" class="val dew tabular" style="font-size:1.25rem;">Loading...</div>
+            <span class="last-known-tag">Last known</span>
+            <div id="dewSub" class="sub" style="margin-top:16px;">Calculating condensation risk</div>
+          </div>
+        </div>
+
+        <div id="lastUpdate" class="time">Last Telemetry: Waiting for reading...</div>
+
+        <div class="box">
+          <div class="box-header">
+            <h3>Telemetry Trend</h3>
+            <div class="seg-ctrl">
+              <button class="seg-btn active" data-metric="temp">Temp</button>
+              <button class="seg-btn" data-metric="hum">Hum</button>
+              <button class="seg-btn" data-metric="bat">Battery</button>
+              <button class="seg-btn" data-metric="both">Both</button>
+            </div>
+          </div>
+
+          <div class="time-bar" id="liveTimeBar">
+            <button class="tf-btn" data-range="1h">1H</button>
+            <button class="tf-btn" data-range="24h">24H</button>
+            <button class="tf-btn" data-range="7d">7D</button>
+            <button class="tf-btn" data-range="1m">1M</button>
+            <select class="tf-select active" id="liveMoreSelect" aria-label="More time ranges">
+              <option value="all" selected>All ▾</option>
+              <option value="1y">1Y</option>
+            </select>
+          </div>
+
+          <div class="chart-wrap">
+            <canvas id="tempChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ANALYTICS -->
+      <section id="tab-logs" class="tab-view">
+        <div class="time-bar" id="analyticsTimeBar">
+          <button class="tf-btn" data-range="1h">1H</button>
+          <button class="tf-btn" data-range="24h">24H</button>
+          <button class="tf-btn" data-range="7d">7D</button>
+          <button class="tf-btn" data-range="1m">1M</button>
+          <select class="tf-select active" id="analyticsMoreSelect" aria-label="More time ranges">
+            <option value="all" selected>All ▾</option>
+            <option value="1y">1Y</option>
+          </select>
+        </div>
+
+        <div class="grid-3">
+          <div class="card"><h2>Min Temp</h2><div id="statMin" class="val tabular" style="font-size:1.15rem; margin-top:4px;">Loading</div></div>
+          <div class="card"><h2>Avg Temp</h2><div id="statAvg" class="val tabular" style="font-size:1.15rem; margin-top:4px;">Loading</div></div>
+          <div class="card"><h2>Max Temp</h2><div id="statMax" class="val tabular" style="font-size:1.15rem; margin-top:4px;">Loading</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>Compliance</h2>
+            <div id="statComp" class="val hum tabular" style="font-size:1.45rem; margin-top:4px;">Loading</div>
+            <div class="sub" id="statSampleSub">Selected period</div>
+          </div>
+          <div class="card">
+            <h2>Breaches</h2>
+            <div id="statBreach" class="val tabular" style="font-size:1.45rem; color:var(--red); margin-top:4px;">0</div>
+            <div class="sub">Out-of-range events</div>
+          </div>
+        </div>
+
+        <div class="box">
+          <div class="box-header">
+            <h3>Historical Logs</h3>
+            <div style="display:flex; gap:6px;">
+              <button id="filterBreachBtn" class="btn">Breaches</button>
+              <button id="csvBtn" class="btn">Export CSV</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date &amp; Time</th><th>Temp</th><th>Hum</th><th>Battery</th><th>Status</th></tr></thead>
+              <tbody id="logTable"><tr><td colspan="5" style="text-align:center;color:var(--muted);">Loading logs...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SETTINGS -->
+      <section id="tab-settings" class="tab-view">
+        <div class="box">
+          <div class="box-header"><h3>Alert Thresholds</h3></div>
+          <div class="field"><label>Min Safe Temp (°C)</label><input type="number" step="0.5" id="inpMinTemp"></div>
+          <div class="field"><label>Max Safe Temp (°C)</label><input type="number" step="0.5" id="inpMaxTemp"></div>
+          <div class="field"><label>Max Safe Humidity (%)</label><input type="number" step="1" id="inpMaxHum"></div>
+          <div class="field"><label>Low Logger Battery Alert (%)</label><input type="number" step="1" min="5" max="50" id="inpLowBat"></div>
+          <div class="toggle-row">
+            <span>Vibrate on Alert (while app is open)</span>
+            <input type="checkbox" id="inpVibe" style="width:18px; height:18px;">
+          </div>
+          <button id="saveSettingsBtn" class="btn primary">Save Thresholds</button>
+          <div id="saveMsg" class="time" style="margin:8px 0 0 0; color:var(--green);"></div>
+        </div>
+
+        <div class="box">
+          <div class="box-header"><h3>Operator Session &amp; Device Info</h3></div>
+          <p style="font-size:0.8rem; color:var(--muted); margin:0 0 12px 0; line-height:1.65;">
+            <strong>Signed in as:</strong> <span id="userEmailLbl" style="color:var(--text);">Loading...</span><br>
+            <strong>Auto-Lock Timer:</strong> Locks after 5 min of inactivity<br>
+            <strong>Sampling Mode:</strong> 5-Minute Auto-Wake &amp; Deep Sleep<br>
+            <strong>Hardware:</strong> Truck 01 (ESP32 + SHT31 + DS3231 + SD Card)
+          </p>
+          <button id="logoutBtn" class="btn danger">Sign Out</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- FLOATING GLASS NAV -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="tab-live">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span>Live</span>
+      </button>
+      <button class="nav-item" data-tab="tab-logs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>Analytics</span>
+      </button>
+      <button class="nav-item" data-tab="tab-settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+        <span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    (function() {
+      const IDLE_LIMIT_MS = 5 * 60 * 1000;
+      if (localStorage.getItem('cc_theme') === 'light') {
+        document.body.setAttribute('data-theme', 'light');
+      }
+      const isActive = sessionStorage.getItem('cc_active_session') === 'true';
+      const lastAct = parseInt(sessionStorage.getItem('cc_last_activity') || '0', 10);
+      const isExpired = (Date.now() - lastAct) > IDLE_LIMIT_MS;
+
+      if (isActive && !isExpired) {
+        sessionStorage.setItem('cc_last_activity', Date.now().toString());
+        document.getElementById('appView').style.display = 'block';
+        document.getElementById('userEmailLbl').innerText = sessionStorage.getItem('cc_user_email') || 'Operator';
+      } else {
+        sessionStorage.removeItem('cc_active_session');
+        sessionStorage.removeItem('cc_user_email');
+        sessionStorage.removeItem('cc_last_activity');
+        document.getElementById('loginView').style.display = 'flex';
+      }
+    })();
+  </script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { initializeAuth, browserSessionPersistence, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getDatabase, ref, query, limitToLast, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    localStorage.removeItem('cc_logged_in');
+    localStorage.removeItem('cc_user_email');
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js?v=5').then(r => r.update()).catch(() => {});
+    }
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAfQQBY5tpLM4CitpWdOacscmXVviRYQnQ",
+      authDomain: "coldchain-logistics-cc3d5.firebaseapp.com",
+      databaseURL: "https://coldchain-logistics-cc3d5-default-rtdb.firebaseio.com",
+      projectId: "coldchain-logistics-cc3d5",
+      storageBucket: "coldchain-logistics-cc3d5.firebasestorage.app",
+      messagingSenderId: "454014845195",
+      appId: "1:454014845195:web:eed7d411c8c0f8ca25e20e"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = initializeAuth(app, { persistence: browserSessionPersistence });
+    const db = getDatabase(app);
+
+    const IDLE_LIMIT_MS = 5 * 60 * 1000;
+    // ESP32 wakes every 5 min (300s) -> allow 6.5 min for Online status and 11 min before Stale
+    const ONLINE_THRESHOLD_SEC = 390;
+    const STALE_THRESHOLD_SEC = 660;
+
+    function clearSessionStorage() {
+      sessionStorage.removeItem('cc_active_session');
+      sessionStorage.removeItem('cc_user_email');
+      sessionStorage.removeItem('cc_last_activity');
+    }
+
+    function recordActivity() {
+      if (auth.currentUser) sessionStorage.setItem('cc_last_activity', Date.now().toString());
+    }
+
+    function checkIdleLock() {
+      if (!auth.currentUser) return;
+      const lastAct = parseInt(sessionStorage.getItem('cc_last_activity') || '0', 10);
+      if (lastAct && (Date.now() - lastAct) >= IDLE_LIMIT_MS) {
+        clearSessionStorage();
+        signOut(auth);
+      }
+    }
+
+    ['touchstart', 'click', 'scroll', 'keydown'].forEach(evt => {
+      window.addEventListener(evt, recordActivity, { passive: true });
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkIdleLock();
+    });
+    window.addEventListener('focus', checkIdleLock);
+    setInterval(checkIdleLock, 5000);
+
+    // Theme
+    const sunSVG = `<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>`;
+    const moonSVG = `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>`;
+    let chart = null;
+
+    function applyTheme(theme) {
+      const isLight = theme === 'light';
+      if (isLight) document.body.setAttribute('data-theme', 'light');
+      else document.body.removeAttribute('data-theme');
+      localStorage.setItem('cc_theme', theme);
+      document.getElementById('themeColorMeta').setAttribute('content', isLight ? '#f1f5f9' : '#050811');
+      document.getElementById('themeIcon').innerHTML = isLight ? moonSVG : sunSVG;
+      if (chart) {
+        chart.options.scales.y.grid.color = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.05)';
+        chart.update();
+      }
+    }
+    applyTheme(localStorage.getItem('cc_theme') || 'dark');
+    document.getElementById('themeBtn').addEventListener('click', () => {
+      applyTheme(document.body.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+    });
+
+    // Password Toggle & Login
+    const loginPass = document.getElementById('loginPass');
+    const togglePassBtn = document.getElementById('togglePassBtn');
+    togglePassBtn.addEventListener('click', () => {
+      const hidden = loginPass.type === 'password';
+      loginPass.type = hidden ? 'text' : 'password';
+      togglePassBtn.innerText = hidden ? 'Hide' : 'Show';
+    });
+
+    const loginForm = document.getElementById('loginForm');
+    const loginErr = document.getElementById('loginErr');
+    const loginSubmitBtn = document.getElementById('loginSubmitBtn');
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginErr.style.display = 'none';
+      loginSubmitBtn.disabled = true;
+      loginSubmitBtn.innerText = 'Signing in...';
+      try {
+        const cred = await signInWithEmailAndPassword(auth, document.getElementById('loginEmail').value.trim(), loginPass.value);
+        sessionStorage.setItem('cc_active_session', 'true');
+        sessionStorage.setItem('cc_user_email', cred.user.email || '');
+        sessionStorage.setItem('cc_last_activity', Date.now().toString());
+        loginForm.reset();
+        loginPass.type = 'password';
+        togglePassBtn.innerText = 'Show';
+      } catch (err) {
+        loginErr.style.display = 'block';
+        loginErr.innerText = err.code === 'auth/invalid-credential'
+          ? 'Invalid email or password. Please try again.'
+          : err.message;
+      } finally {
+        loginSubmitBtn.disabled = false;
+        loginSubmitBtn.innerText = 'Sign In';
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      clearSessionStorage();
+      signOut(auth);
+    });
+
+    // Settings
+    let config = {
+      minTemp: parseFloat(localStorage.getItem('cc_minTemp') || '2.0'),
+      maxTemp: parseFloat(localStorage.getItem('cc_maxTemp') || '8.0'),
+      maxHum: parseFloat(localStorage.getItem('cc_maxHum') || '75.0'),
+      lowBat: parseFloat(localStorage.getItem('cc_lowBat') || '20'),
+      vibe: localStorage.getItem('cc_vibe') !== 'false'
+    };
+    const inpMinTemp = document.getElementById('inpMinTemp');
+    const inpMaxTemp = document.getElementById('inpMaxTemp');
+    const inpMaxHum = document.getElementById('inpMaxHum');
+    const inpLowBat = document.getElementById('inpLowBat');
+    const inpVibe = document.getElementById('inpVibe');
+
+    function loadSettingsUI() {
+      inpMinTemp.value = config.minTemp;
+      inpMaxTemp.value = config.maxTemp;
+      inpMaxHum.value = config.maxHum;
+      inpLowBat.value = config.lowBat;
+      inpVibe.checked = config.vibe;
+      document.getElementById('tempRangeTxt').innerText = `Safe: ${config.minTemp}°C – ${config.maxTemp}°C`;
+      document.getElementById('humRangeTxt').innerText = `Limit: < ${config.maxHum}%`;
+    }
+    loadSettingsUI();
+
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      config.minTemp = parseFloat(inpMinTemp.value);
+      config.maxTemp = parseFloat(inpMaxTemp.value);
+      config.maxHum = parseFloat(inpMaxHum.value);
+      config.lowBat = parseFloat(inpLowBat.value) || 20;
+      config.vibe = inpVibe.checked;
+      localStorage.setItem('cc_minTemp', config.minTemp);
+      localStorage.setItem('cc_maxTemp', config.maxTemp);
+      localStorage.setItem('cc_maxHum', config.maxHum);
+      localStorage.setItem('cc_lowBat', config.lowBat);
+      localStorage.setItem('cc_vibe', config.vibe);
+      loadSettingsUI();
+      document.getElementById('saveMsg').innerText = "Settings saved successfully";
+      setTimeout(() => document.getElementById('saveMsg').innerText = "", 2000);
+      if (allEntries.length) renderAll(allEntries);
+    });
+
+    // Helper: Normalize telemetry record from Firebase
+    function toNum(v) {
+      if (typeof v === 'number' && !isNaN(v)) return v;
+      if (typeof v === 'string' && v.trim() !== '' && !isNaN(Number(v))) return Number(v);
+      return null;
+    }
+
+    function normalizeEntry(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const battery = toNum(raw.battery ?? raw.bat ?? raw.batt ?? raw.battery_pct);
+      const voltage = toNum(raw.voltage ?? raw.vbat ?? raw.bat_v);
+      const temperature = toNum(raw.temperature ?? raw.temp);
+      const humidity = toNum(raw.humidity ?? raw.hum);
+      if (temperature === null || humidity === null) return null;
+      return {
+        ...raw,
+        temperature,
+        humidity,
+        battery,
+        voltage
+      };
+    }
+
+    function computeBatteryPct(entry) {
+      if (entry.battery !== null) return Math.max(0, Math.min(100, Math.round(entry.battery)));
+      if (entry.voltage !== null) return Math.max(0, Math.min(100, Math.round(((entry.voltage - 3.3) / (4.2 - 3.3)) * 100)));
+      return null;
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+      document.querySelectorAll('.tab-view').forEach(t => t.classList.toggle('active', t.id === tabId));
+    }
+
+    // ===== SLIDING TABS =====
+    const tabContainer = document.querySelector('.container');
+    const tabOrder = Array.from(document.querySelectorAll('.nav-item')).map(b => b.dataset.tab);
+    const tabScrollPos = {};
+    const SLIDE_MS = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 0 : 290;
+    const SLIDE_EASE = 'cubic-bezier(0.22, 0.8, 0.28, 1)';
+    const SWIPE_IGNORE = 'canvas, input, select, textarea, [contenteditable="true"]';
+    let slideState = null;
+    let dragState = null;
+
+    function activeTabId() {
+      const a = document.querySelector('.tab-view.active');
+      return a ? a.id : tabOrder[0];
+    }
+    function setNavActive(tabId) {
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+    }
+    function appIsVisible() {
+      const v = document.getElementById('appView');
+      return !!v && getComputedStyle(v).display !== 'none';
+    }
+
+    function startSlide(curId) {
+      const cur = document.getElementById(curId);
+      const st = { cur, incoming: null, dir: 0, W: tabContainer.clientWidth, commit: false, finished: false, timer: 0 };
+      st.fromScroll = window.pageYOffset || 0;
+      tabScrollPos[curId] = st.fromScroll;
+      tabContainer.classList.add('swiping');
+      cur.style.animation = 'none';
+      cur.style.willChange = 'transform';
+      return st;
+    }
+
+    function resetLayer(el) {
+      el.classList.remove('swipe-layer');
+      ['display', 'left', 'top', 'width', 'transform', 'transition', 'willChange'].forEach(p => { el.style[p] = ''; });
+    }
+
+    function setIncoming(st, tabId, dir) {
+      if (st.incoming) resetLayer(st.incoming);
+      st.incoming = null;
+      st.dir = dir;
+      if (!tabId) return;
+      const el = document.getElementById(tabId);
+      const toScroll = tabScrollPos[tabId] || 0;
+      el.classList.add('swipe-layer');
+      el.style.display = 'block';
+      el.style.left = st.cur.offsetLeft + 'px';
+      el.style.width = st.cur.offsetWidth + 'px';
+      el.style.top = (st.cur.offsetTop + st.fromScroll - toScroll) + 'px';
+      el.style.willChange = 'transform';
+      el.style.transform = 'translate3d(' + (dir * st.W) + 'px,0,0)';
+      st.incoming = el;
+    }
+
+    function settle(st, commit) {
+      if (st.finished) return;
+      st.commit = !!(commit && st.incoming);
+      slideState = st;
+      if (st.commit) setNavActive(st.incoming.id);
+      if (SLIDE_MS === 0) { finishSlide(st); return; }
+      const tr = 'transform ' + SLIDE_MS + 'ms ' + SLIDE_EASE;
+      st.cur.style.transition = tr;
+      if (st.incoming) st.incoming.style.transition = tr;
+      void st.cur.offsetWidth;
+      st.cur.style.transform = 'translate3d(' + (st.commit ? -st.dir * st.W : 0) + 'px,0,0)';
+      if (st.incoming) st.incoming.style.transform = 'translate3d(' + (st.commit ? 0 : st.dir * st.W) + 'px,0,0)';
+      st.timer = setTimeout(() => finishSlide(st), SLIDE_MS + 40);
+    }
+
+    function finishSlide(st) {
+      if (st.finished) return;
+      st.finished = true;
+      clearTimeout(st.timer);
+      const cur = st.cur, inc = st.incoming;
+      cur.style.transition = ''; cur.style.transform = ''; cur.style.willChange = '';
+      if (st.commit) {
+        inc.style.animation = 'none';
+        resetLayer(inc);
+        switchTab(inc.id);
+        cur.style.animation = '';
+        window.scrollTo(0, tabScrollPos[inc.id] || 0);
+      } else {
+        cur.style.animation = 'none';
+        if (inc) resetLayer(inc);
+      }
+      tabContainer.classList.remove('swiping');
+      if (slideState === st) slideState = null;
+    }
+
+    function slideToTab(tabId) {
+      if (slideState) finishSlide(slideState);
+      const fromId = activeTabId();
+      if (tabId === fromId || tabOrder.indexOf(tabId) < 0) return;
+      if (!appIsVisible()) { switchTab(tabId); return; }
+      const dir = tabOrder.indexOf(tabId) > tabOrder.indexOf(fromId) ? 1 : -1;
+      const st = startSlide(fromId);
+      setIncoming(st, tabId, dir);
+      settle(st, true);
+    }
+
+    function blockedTarget(el) {
+      if (!el || !el.closest) return false;
+      if (el.closest(SWIPE_IGNORE)) return true;
+      for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+        const ox = getComputedStyle(n).overflowX;
+        if ((ox === 'auto' || ox === 'scroll') && n.scrollWidth > n.clientWidth + 1) return true;
+      }
+      return false;
+    }
+
+    function moveDrag(d, dx) {
+      const st = d.st;
+      const dir = dx < 0 ? 1 : -1;
+      if (dx !== 0 && dir !== st.dir) {
+        setIncoming(st, tabOrder[tabOrder.indexOf(st.cur.id) + dir] || null, dir);
+      }
+      if (st.incoming) {
+        st.cur.style.transform = 'translate3d(' + dx + 'px,0,0)';
+        st.incoming.style.transform = 'translate3d(' + (st.dir * st.W + dx) + 'px,0,0)';
+      } else {
+        st.cur.style.transform = 'translate3d(' + (dx * 0.25) + 'px,0,0)';
+      }
+    }
+
+    function endDrag(cancelled) {
+      const d = dragState;
+      dragState = null;
+      if (!d || !d.st) return;
+      const st = d.st;
+      const vx = (performance.now() - d.lastT > 90) ? 0 : d.vx;
+      const far = Math.abs(d.dx) > st.W * 0.28;
+      const flick = Math.abs(vx) > 0.4 && Math.abs(d.dx) > 28 && (vx < 0) === (d.dx < 0);
+      settle(st, !cancelled && !!st.incoming && (far || flick));
+    }
+
+    document.addEventListener('touchstart', (e) => {
+      if (dragState && dragState.st) endDrag(true);
+      dragState = null;
+      if (e.touches.length > 1 || !appIsVisible()) return;
+      if (slideState) finishSlide(slideState);
+      if (blockedTarget(e.target)) return;
+      const t = e.touches[0];
+      dragState = { x0: t.clientX, y0: t.clientY, lastX: t.clientX, lastT: performance.now(), vx: 0, dx: 0, axis: null, st: null };
+    }, { passive: true });
+
+    document.addEventListener('touchmove', (e) => {
+      const d = dragState;
+      if (!d || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      let dx = t.clientX - d.x0;
+      const dy = t.clientY - d.y0;
+      if (d.axis === null) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dx) > Math.abs(dy) * 1.3) {
+          d.axis = 'x';
+          d.x0 = t.clientX; dx = 0;
+          d.st = startSlide(activeTabId());
+        } else { dragState = null; return; }
+      }
+      if (e.cancelable) e.preventDefault();
+      const now = performance.now();
+      const dt = now - d.lastT;
+      if (dt > 0) d.vx = 0.6 * ((t.clientX - d.lastX) / dt) + 0.4 * d.vx;
+      d.lastX = t.clientX; d.lastT = now; d.dx = dx;
+      moveDrag(d, dx);
+    }, { passive: false });
+
+    document.addEventListener('touchend', () => endDrag(false), { passive: true });
+    document.addEventListener('touchcancel', () => endDrag(true), { passive: true });
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => slideToTab(btn.dataset.tab));
+    });
+
+    // Shared Time Filter
+    let activeRange = 'all';
+    const rangeMsMap = {
+      '1h': 3600 * 1000,
+      '24h': 24 * 3600 * 1000,
+      '7d': 7 * 24 * 3600 * 1000,
+      '1m': 30 * 24 * 3600 * 1000,
+      '1y': 365 * 24 * 3600 * 1000,
+      'all': Infinity
+    };
+
+    function parseTs(ts) {
+      if (ts === null || ts === undefined) return NaN;
+      if (typeof ts === 'number') return ts < 1e12 ? ts * 1000 : ts;
+      if (typeof ts === 'string') return new Date(ts.replace(' ', 'T')).getTime();
+      return NaN;
+    }
+
+    function formatDuration(sec) {
+      if (sec < 60) return `${Math.max(1, Math.floor(sec))}s`;
+      const mins = Math.floor(sec / 60);
+      if (mins < 60) return `${mins} min${mins > 1 ? 's' : ''}`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs} hour${hrs > 1 ? 's' : ''}`;
+      const days = Math.floor(hrs / 24);
+      return `${days} day${days > 1 ? 's' : ''}`;
+    }
+
+    function filterByRange(entries, rangeKey) {
+      if (!entries.length || rangeKey === 'all') return entries;
+      const cutoff = Date.now() - (rangeMsMap[rangeKey] || Infinity);
+      return entries.filter(e => {
+        const t = parseTs(e.timestamp);
+        return !isNaN(t) && t >= cutoff;
+      });
+    }
+
+    function syncTimeControls(rangeKey) {
+      activeRange = rangeKey;
+      const isMore = (rangeKey === 'all' || rangeKey === '1y');
+      document.querySelectorAll('.tf-btn').forEach(b => {
+        b.classList.toggle('active', !isMore && b.dataset.range === rangeKey);
+      });
+      ['liveMoreSelect', 'analyticsMoreSelect'].forEach(id => {
+        const sel = document.getElementById(id);
+        sel.classList.toggle('active', isMore);
+        if (isMore) sel.value = rangeKey;
+      });
+      if (allEntries.length) renderFilteredViews();
+    }
+
+    document.querySelectorAll('.tf-btn').forEach(btn => {
+      btn.addEventListener('click', () => syncTimeControls(btn.dataset.range));
+    });
+    ['liveMoreSelect', 'analyticsMoreSelect'].forEach(id => {
+      document.getElementById(id).addEventListener('change', (e) => syncTimeControls(e.target.value));
+    });
+
+    // Chart Setup
+    let activeMetric = 'temp', blueGrad = null, greenGrad = null, purpleGrad = null;
+    const thresholdPlugin = {
+      id: 'thresholdLines',
+      afterDatasetsDraw(c) {
+        if (activeMetric === 'hum' || activeMetric === 'bat') return;
+        const { ctx, chartArea: { left, right }, scales: { y } } = c;
+        if (!y) return;
+        const drawLine = (val, color, label) => {
+          const yPos = y.getPixelForValue(val);
+          if (yPos < c.chartArea.top || yPos > c.chartArea.bottom) return;
+          ctx.save();
+          ctx.beginPath();
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = color;
+          ctx.moveTo(left, yPos);
+          ctx.lineTo(right, yPos);
+          ctx.stroke();
+          ctx.fillStyle = color;
+          ctx.font = '600 9px Inter, sans-serif';
+          ctx.fillText(label, right - 44, yPos - 4);
+          ctx.restore();
+        };
+        drawLine(config.maxTemp, 'rgba(239, 68, 68, 0.8)', `Max ${config.maxTemp}°`);
+        drawLine(config.minTemp, 'rgba(56, 189, 248, 0.8)', `Min ${config.minTemp}°`);
+      }
+    };
+
+    try {
+      if (window.Chart) {
+        const ctx = document.getElementById('tempChart').getContext('2d');
+        blueGrad = ctx.createLinearGradient(0, 0, 0, 235);
+        blueGrad.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+        blueGrad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+
+        greenGrad = ctx.createLinearGradient(0, 0, 0, 235);
+        greenGrad.addColorStop(0, 'rgba(16, 185, 129, 0.25)');
+        greenGrad.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+
+        purpleGrad = ctx.createLinearGradient(0, 0, 0, 235);
+        purpleGrad.addColorStop(0, 'rgba(167, 139, 250, 0.28)');
+        purpleGrad.addColorStop(1, 'rgba(167, 139, 250, 0.0)');
+
+        chart = new Chart(ctx, {
+          type: 'line',
+          data: { labels: [], datasets: [] },
+          plugins: [thresholdPlugin],
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: '#64748b', maxTicksLimit: 5, font: { size: 10 } } },
+              y: { grid: { color: 'rgba(255,255,255,0.05)', borderDash: [4, 4] }, ticks: { color: '#64748b', font: { size: 10 } } },
+              y1: { display: false, position: 'right', grid: { drawOnChartArea: false }, ticks: { color: '#10b981', font: { size: 10 } } }
+            }
+          }
+        });
+      }
+    } catch (e) {}
+
+    document.querySelectorAll('.seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeMetric = btn.dataset.metric;
+        updateChart(filterByRange(allEntries, activeRange));
+      });
+    });
+
+    function formatChartLabel(ts) {
+      if (!ts) return '';
+      if (typeof ts === 'number') {
+        const d = new Date(ts < 1e12 ? ts * 1000 : ts);
+        return (activeRange === '1h' || activeRange === '24h')
+          ? d.toTimeString().slice(0, 5)
+          : d.toISOString().slice(5, 10);
+      }
+      const parts = String(ts).split(' ');
+      if (activeRange === '1h' || activeRange === '24h') return (parts[1] || ts).slice(0, 5);
+      return (parts[0] || ts).slice(5);
+    }
+
+    function updateChart(entries) {
+      if (!chart) return;
+      if (!entries.length) {
+        chart.data.labels = [];
+        chart.data.datasets = [];
+        chart.update();
+        return;
+      }
+      const step = Math.max(1, Math.floor(entries.length / 80));
+      const sampled = entries.filter((_, idx) => idx % step === 0 || idx === entries.length - 1);
+
+      chart.data.labels = sampled.map(e => formatChartLabel(e.timestamp));
+      chart.options.scales.y1.display = (activeMetric === 'both');
+
+      const tempPointRadius = sampled.map(e => (e.temperature > config.maxTemp || e.temperature < config.minTemp) ? 3.5 : 0);
+      const tempPointColor = sampled.map(e => (e.temperature > config.maxTemp || e.temperature < config.minTemp) ? '#ef4444' : '#38bdf8');
+
+      if (activeMetric === 'temp') {
+        chart.data.datasets = [{
+          label: 'Temp (°C)', data: sampled.map(e => e.temperature),
+          borderColor: '#38bdf8', backgroundColor: blueGrad,
+          borderWidth: 2, tension: 0, fill: true, yAxisID: 'y',
+          pointRadius: tempPointRadius, pointBackgroundColor: tempPointColor, pointBorderColor: '#fff', pointBorderWidth: 1, pointHoverRadius: 5
+        }];
+      } else if (activeMetric === 'hum') {
+        chart.data.datasets = [{
+          label: 'Humidity (%)', data: sampled.map(e => e.humidity),
+          borderColor: '#10b981', backgroundColor: greenGrad,
+          borderWidth: 2, tension: 0, fill: true, yAxisID: 'y',
+          pointRadius: sampled.map(e => e.humidity > config.maxHum ? 3.5 : 0),
+          pointBackgroundColor: '#f59e0b', pointHoverRadius: 5
+        }];
+      } else if (activeMetric === 'bat') {
+        chart.data.datasets = [{
+          label: 'Logger Battery (%)', data: sampled.map(e => computeBatteryPct(e)),
+          borderColor: '#a78bfa', backgroundColor: purpleGrad,
+          borderWidth: 2, tension: 0, fill: true, yAxisID: 'y', spanGaps: true,
+          pointRadius: sampled.map(e => { const b = computeBatteryPct(e); return (b !== null && b <= config.lowBat) ? 3.5 : 0; }),
+          pointBackgroundColor: '#ef4444', pointHoverRadius: 5
+        }];
+      } else {
+        chart.data.datasets = [
+          {
+            label: 'Temp (°C)', data: sampled.map(e => e.temperature),
+            borderColor: '#38bdf8', backgroundColor: blueGrad,
+            borderWidth: 2, tension: 0, fill: true, yAxisID: 'y',
+            pointRadius: tempPointRadius, pointBackgroundColor: tempPointColor, pointHoverRadius: 5
+          },
+          {
+            label: 'Humidity (%)', data: sampled.map(e => e.humidity),
+            borderColor: '#10b981', backgroundColor: 'transparent',
+            borderWidth: 1.8, borderDash: [4, 3], tension: 0, fill: false, yAxisID: 'y1',
+            pointRadius: 0, pointHoverRadius: 4
+          }
+        ];
+      }
+      chart.update();
+    }
+
+    let soundEnabled = false, onlyBreaches = false, lastAlertTime = "", lastDataTimestamp = null, allEntries = [];
+    function playBeep() {
+      const a = new (window.AudioContext || window.webkitAudioContext)();
+      const o = a.createOscillator();
+      o.type = 'sine'; o.frequency.setValueAtTime(880, a.currentTime);
+      o.connect(a.destination); o.start(); o.stop(a.currentTime + 0.25);
+    }
+
+    const soundBtn = document.getElementById('soundBtn');
+    soundBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.classList.toggle('active', soundEnabled);
+      soundBtn.querySelector('span').innerText = soundEnabled ? "Sound ON" : "Muted";
+      if (soundEnabled) playBeep();
+    });
+
+    const filterBreachBtn = document.getElementById('filterBreachBtn');
+    filterBreachBtn.addEventListener('click', () => {
+      onlyBreaches = !onlyBreaches;
+      filterBreachBtn.classList.toggle('active', onlyBreaches);
+      renderFilteredViews();
+    });
+
+    document.getElementById('csvBtn').addEventListener('click', () => {
+      const subset = filterByRange(allEntries, activeRange);
+      if (!subset.length) return;
+      let csv = "Timestamp,Temperature (C),Humidity (%),Battery (%),Voltage (V),Status\n";
+      subset.forEach(e => {
+        const status = (e.temperature >= config.minTemp && e.temperature <= config.maxTemp) ? "SAFE" : "BREACH";
+        csv += `"${e.timestamp}",${e.temperature},${e.humidity},${computeBatteryPct(e) ?? ''},${e.voltage ?? ''},${status}\n`;
+      });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = `coldchain_truck01_${activeRange}.csv`;
+      a.click();
+    });
+
+    function evaluateFreshnessAndBanner() {
+      const dot = document.getElementById('connDot');
+      const txt = document.getElementById('connText');
+      const bars = document.getElementById('signalBars');
+      const badge = document.getElementById('unitModeBadge');
+      const statusBox = document.getElementById('statusBox');
+      const grid = document.getElementById('metricGrid');
+      const lastUp = document.getElementById('lastUpdate');
+
+      if (!allEntries.length || !lastDataTimestamp) {
+        dot.className = "dot offline"; txt.innerText = "Truck 01 • Offline";
+        bars.classList.add('off'); badge.className = "pill hot"; badge.innerText = "✕ Offline";
+        statusBox.className = "status stale";
+        statusBox.innerText = "⚠ Sensor not responding — No readings available";
+        grid.classList.add('cards-stale');
+        return;
+      }
+
+      const latest = allEntries[allEntries.length - 1];
+      const tsMs = parseTs(lastDataTimestamp);
+      const diffSec = isNaN(tsMs) ? Infinity : (Date.now() - tsMs) / 1000;
+      const isOnline = diffSec < ONLINE_THRESHOLD_SEC;
+      const isStale = diffSec >= STALE_THRESHOLD_SEC;
+
+      if (isOnline) {
+        dot.className = "dot online"; txt.innerText = "Truck 01 • Online";
+        bars.classList.remove('off'); badge.className = "pill ok"; badge.innerText = "✓ Live (5m)";
+      } else {
+        dot.className = "dot offline"; txt.innerText = "Truck 01 • Offline";
+        bars.classList.add('off'); badge.className = "pill hot"; badge.innerText = "✕ Offline";
+      }
+
+      if (isStale) {
+        const ago = formatDuration(diffSec);
+        grid.classList.add('cards-stale');
+        lastUp.classList.add('stale-time');
+        lastUp.innerText = `⚠ Last Telemetry: ${latest.timestamp} (${ago} ago)`;
+        statusBox.className = "status stale";
+        statusBox.innerText = `⚠ No data for ${ago}. Readings below are last known values.`;
+        return;
+      }
+
+      grid.classList.remove('cards-stale');
+      lastUp.classList.remove('stale-time');
+      lastUp.innerText = `Last Telemetry: ${latest.timestamp} (Auto-wakes every 5 min)`;
+
+      const batPct = computeBatteryPct(latest);
+      let alertTriggered = false;
+
+      if (latest.temperature > config.maxTemp) {
+        statusBox.className = "status alert";
+        statusBox.innerText = `✕ BREACH: Overheat ${latest.temperature}°C (Max ${config.maxTemp}°C)`;
+        alertTriggered = true;
+      } else if (latest.temperature < config.minTemp) {
+        statusBox.className = "status alert";
+        statusBox.innerText = `✕ BREACH: Freezing ${latest.temperature}°C (Min ${config.minTemp}°C)`;
+        alertTriggered = true;
+      } else if (latest.humidity > config.maxHum) {
+        statusBox.className = "status warn";
+        statusBox.innerText = `⚠ WARNING: High Humidity ${latest.humidity}% (Max ${config.maxHum}%)`;
+      } else if (batPct !== null && batPct <= config.lowBat) {
+        statusBox.className = "status warn";
+        statusBox.innerText = `⚠ WARNING: Logger Battery Low (${batPct}%) — Charge device soon`;
+      } else {
+        statusBox.className = "status normal";
+        statusBox.innerText = "✓ OK — Cooling Normal, All Parameters Safe";
+      }
+
+      if (alertTriggered && lastAlertTime !== latest.timestamp) {
+        if (soundEnabled) playBeep();
+        if (config.vibe && navigator.vibrate) navigator.vibrate([250, 100, 250]);
+        lastAlertTime = latest.timestamp;
+      }
+    }
+    setInterval(evaluateFreshnessAndBanner, 5000);
+
+    function calcDewPoint(T, RH) {
+      const a = 17.27, b = 237.7;
+      const alpha = ((a * T) / (b + T)) + Math.log(Math.max(RH, 1) / 100);
+      return parseFloat(((b * alpha) / (a - alpha)).toFixed(1));
+    }
+
+    function renderTable(entries) {
+      let list = entries.slice().reverse();
+      if (onlyBreaches) list = list.filter(e => e.temperature > config.maxTemp || e.temperature < config.minTemp || e.humidity > config.maxHum);
+      document.getElementById('logTable').innerHTML = list.slice(0, 40).map(e => {
+        const isHot = e.temperature > config.maxTemp, isCold = e.temperature < config.minTemp;
+        const batPct = computeBatteryPct(e);
+        const batCell = batPct !== null ? `${batPct}%` : 'USB';
+        const badge = isHot
+          ? '<span class="pill hot">✕ High</span>'
+          : isCold
+          ? '<span class="pill cold">✕ Freeze</span>'
+          : e.humidity > config.maxHum
+          ? '<span class="pill hum">⚠ Hum</span>'
+          : '<span class="pill ok">✓ OK</span>';
+        return `<tr><td style="font-size:0.72rem;color:var(--muted);">${e.timestamp}</td><td class="tabular"><strong>${e.temperature}°C</strong></td><td class="tabular">${e.humidity}%</td><td class="tabular">${batCell}</td><td>${badge}</td></tr>`;
+      }).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No records in this time range</td></tr>';
+    }
+
+    function renderFilteredViews() {
+      const subset = filterByRange(allEntries, activeRange);
+      if (!subset.length) {
+        document.getElementById('statMin').innerText = 'No data';
+        document.getElementById('statAvg').innerText = 'No data';
+        document.getElementById('statMax').innerText = 'No data';
+        document.getElementById('statComp').innerText = 'No data';
+        document.getElementById('statBreach').innerText = '0';
+        document.getElementById('statSampleSub').innerText = `0 readings (${activeRange.toUpperCase()})`;
+        updateChart([]);
+        renderTable([]);
+        return;
+      }
+
+      const temps = subset.map(e => e.temperature);
+      const breaches = subset.filter(e => e.temperature > config.maxTemp || e.temperature < config.minTemp).length;
+      document.getElementById('statMin').innerText = `${Math.min(...temps).toFixed(1)}°C`;
+      document.getElementById('statAvg').innerText = `${(temps.reduce((a, b) => a + b, 0) / temps.length).toFixed(1)}°C`;
+      document.getElementById('statMax').innerText = `${Math.max(...temps).toFixed(1)}°C`;
+      document.getElementById('statBreach').innerText = breaches;
+      document.getElementById('statComp').innerText = `${(((subset.length - breaches) / subset.length) * 100).toFixed(0)}%`;
+      document.getElementById('statSampleSub').innerText = `${subset.length} readings (${activeRange.toUpperCase()})`;
+
+      updateChart(subset);
+      renderTable(subset);
+    }
+
+    function updateLastBreachSummary(entries) {
+      const el = document.getElementById('lastBreachSummary');
+      const breaches = entries.filter(e => e.temperature > config.maxTemp || e.temperature < config.minTemp);
+      if (!breaches.length) {
+        el.innerHTML = `<span style="color:var(--green);font-weight:600;">✓ No temperature breaches recorded</span>`;
+        return;
+      }
+      const lastB = breaches[breaches.length - 1];
+      const tsMs = parseTs(lastB.timestamp);
+      const ago = isNaN(tsMs) ? lastB.timestamp : `${formatDuration((Date.now() - tsMs) / 1000)} ago`;
+      const last24h = breaches.filter(e => {
+        const t = parseTs(e.timestamp);
+        return !isNaN(t) && (Date.now() - t) <= 24 * 3600 * 1000;
+      }).length;
+      el.innerHTML = `<span style="color:var(--red);font-weight:600;">⚠ Last breach: ${ago} (${lastB.temperature}°C)</span>${last24h > 0 ? ` • ${last24h} in 24h` : ''}`;
+    }
+
+    function renderAll(entries) {
+      if (!entries.length) {
+        evaluateFreshnessAndBanner();
+        return;
+      }
+      const latest = entries[entries.length - 1];
+      lastDataTimestamp = latest.timestamp;
+
+      document.getElementById('recordCountLbl').innerText = `${entries.length} logs`;
+
+      const tempEl = document.getElementById('tempVal');
+      tempEl.style.fontSize = '1.65rem';
+      tempEl.innerText = `${latest.temperature} °C`;
+
+      const humEl = document.getElementById('humVal');
+      humEl.style.fontSize = '1.65rem';
+      humEl.innerText = `${latest.humidity} %`;
+
+      const tempPct = Math.max(5, Math.min(100, ((latest.temperature + 10) / 45) * 100));
+      const tempMeter = document.getElementById('tempMeter');
+      tempMeter.style.width = `${tempPct}%`;
+      tempMeter.style.background = latest.temperature > config.maxTemp ? '#ef4444' : latest.temperature < config.minTemp ? '#38bdf8' : '#10b981';
+
+      const humPct = Math.max(5, Math.min(100, latest.humidity));
+      const humMeter = document.getElementById('humMeter');
+      humMeter.style.width = `${humPct}%`;
+      humMeter.style.background = latest.humidity > config.maxHum ? '#f59e0b' : '#10b981';
+
+      // Dew Point
+      const dp = calcDewPoint(latest.temperature, latest.humidity);
+      const spread = latest.temperature - dp;
+      const dewEl = document.getElementById('dewVal');
+      const dewPill = document.getElementById('dewRiskPill');
+      const dewSub = document.getElementById('dewSub');
+      dewEl.style.fontSize = '1.65rem';
+      dewEl.innerText = `${dp} °C`;
+      if (spread < 2) {
+        dewPill.className = 'pill hot'; dewPill.innerText = '✕ High';
+        dewSub.innerText = 'High condensation risk';
+      } else if (spread < 5) {
+        dewPill.className = 'pill hum'; dewPill.innerText = '⚠ Medium';
+        dewSub.innerText = 'Moderate moisture risk';
+      } else {
+        dewPill.className = 'pill ok'; dewPill.innerText = '✓ Low';
+        dewSub.innerText = 'Low risk — Dry & safe';
+      }
+
+      // Logger Device Battery Card
+      const batVal = document.getElementById('batVal');
+      const batSub = document.getElementById('batSub');
+      const batBar = document.getElementById('batBar');
+      const batMeterWrap = document.getElementById('batMeterWrap');
+      const batPill = document.getElementById('batHealthPill');
+      const batSvgFill = document.getElementById('batSvgFill');
+
+      const batPct = computeBatteryPct(latest);
+      if (batPct !== null) {
+        batVal.className = 'val bat tabular';
+        batVal.style.fontSize = '1.65rem';
+        batVal.innerText = `${batPct} %`;
+        batMeterWrap.style.display = 'block';
+        batBar.style.width = `${batPct}%`;
+        batSvgFill.setAttribute('width', ((14.6 * batPct) / 100).toFixed(1));
+        const vTxt = latest.voltage !== null ? ` • ${latest.voltage.toFixed(2)}V` : '';
+        if (batPct > 60) {
+          batBar.style.background = '#10b981';
+          batSvgFill.setAttribute('fill', '#10b981');
+          batPill.className = 'pill ok'; batPill.innerText = '✓ Healthy';
+          batSub.innerText = `Logger battery good${vTxt}`;
+        } else if (batPct > config.lowBat) {
+          batBar.style.background = '#f59e0b';
+          batSvgFill.setAttribute('fill', '#f59e0b');
+          batPill.className = 'pill hum'; batPill.innerText = '⚠ Moderate';
+          batSub.innerText = `Charge logger soon${vTxt}`;
+        } else {
+          batBar.style.background = '#ef4444';
+          batSvgFill.setAttribute('fill', '#ef4444');
+          batPill.className = 'pill hot'; batPill.innerText = '✕ Low';
+          batSub.innerText = `Critical logger battery${vTxt}`;
+        }
+      } else {
+        batVal.className = 'val bat-usb';
+        batVal.style.fontSize = '1.05rem';
+        batVal.innerText = "Powered by USB";
+        batMeterWrap.style.display = 'none';
+        batSvgFill.setAttribute('width', '14.6');
+        batSvgFill.setAttribute('fill', '#38bdf8');
+        batPill.className = 'pill neutral'; batPill.innerText = 'External';
+        batSub.innerText = "5-Min Deep Sleep Active";
+      }
+
+      updateLastBreachSummary(entries);
+      evaluateFreshnessAndBanner();
+      renderFilteredViews();
+    }
+
+    let unsubscribeDb = null;
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        sessionStorage.setItem('cc_active_session', 'true');
+        sessionStorage.setItem('cc_user_email', user.email || '');
+        if (!sessionStorage.getItem('cc_last_activity')) {
+          sessionStorage.setItem('cc_last_activity', Date.now().toString());
+        }
+        document.getElementById('loginView').style.display = 'none';
+        document.getElementById('appView').style.display = 'block';
+        document.getElementById('userEmailLbl').innerText = user.email;
+
+        if (!unsubscribeDb) {
+          unsubscribeDb = onValue(query(ref(db, 'logistics/truck_01'), limitToLast(2000)), (snap) => {
+            const data = snap.val();
+            const rawList = data ? Object.values(data) : [];
+            allEntries = rawList
+              .map(normalizeEntry)
+              .filter(Boolean)
+              .sort((a, b) => (parseTs(a.timestamp) || 0) - (parseTs(b.timestamp) || 0));
+            renderAll(allEntries);
+          });
+        }
+      } else {
+        clearSessionStorage();
+        if (unsubscribeDb) { unsubscribeDb(); unsubscribeDb = null; }
+        document.getElementById('appView').style.display = 'none';
+        document.getElementById('loginView').style.display = 'flex';
+      }
+    });
+  </script>
+</body>
+</html>
